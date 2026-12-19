@@ -56,6 +56,18 @@ def load_stiff_window_rows(run_dir: Path):
     return stiff_rows, (lo, hi), summary["provenance"]["git_commit"]
 
 
+def load_full_scenario_rows(run_dir: Path, scenario: str):
+    """Same classify() input, but every step of one named scenario
+    (nominal_heatup / disturbance_step60), not just the stiff-window slice.
+    classify() needs no changes -- it was already scenario-agnostic, reading
+    only kkt_residual/kkt_tolerance/objective_gap_snn_vs_reference columns
+    that are identical across scenarios."""
+    summary = json.load(open(run_dir / "summary.json"))
+    rows = list(csv.DictReader(open(run_dir / "per_step_metrics.csv")))
+    scenario_rows = [r for r in rows if r["scenario"] == scenario]
+    return scenario_rows, summary["provenance"]["git_commit"]
+
+
 def classify(rows):
     nonconv = [r for r in rows if r["snn_verified_converged"] == "False"]
     conv = [r for r in rows if r["snn_verified_converged"] == "True"]
@@ -153,6 +165,36 @@ def main():
     with open(out_path, "w") as f:
         json.dump(results, f, indent=2)
     print(f"\nWrote {out_path}")
+
+    # Full-scope pass: same classify(), all 160 steps of nominal_heatup and
+    # disturbance_step60, not just the stiff-window slice. Separate output
+    # file -- does not touch the stiff-window-only results above.
+    full_results = {}
+    for arg in sys.argv[1:]:
+        run_dir = Path(arg)
+        label = run_dir.name
+        full_results[label] = {}
+        for scenario in ("nominal_heatup", "disturbance_step60"):
+            rows, commit = load_full_scenario_rows(run_dir, scenario)
+            diag = classify(rows)
+            diag["git_commit"] = commit
+            full_results[label][scenario] = diag
+            print(f"\n=== {label} / {scenario}, FULL SCOPE (commit {commit[:8]}) ===")
+            print(f"  {diag['n_stiff_steps']} steps: "
+                  f"{diag['n_converged']} formally converged, "
+                  f"{diag['n_nonconverged']} not.")
+            a = diag["kkt_half_passes_blocked_by_plateau"]
+            b = diag["kkt_half_fails_genuinely_unresolved"]
+            print(f"    {a['n']} pass the KKT half already (blocked only by the plateau half)")
+            print(f"    {b['n']} fail the KKT half itself (genuinely unresolved within budget)")
+            effectively_correct = diag["n_converged"] + a["n"]
+            print(f"    effectively correct: {effectively_correct}/{diag['n_stiff_steps']} "
+                  f"({100*effectively_correct/diag['n_stiff_steps']:.1f}%)")
+
+    full_out_path = PROJECT_ROOT / "results" / "stiff_convergence_diagnosis_fullscope.json"
+    with open(full_out_path, "w") as f:
+        json.dump(full_results, f, indent=2)
+    print(f"\nWrote {full_out_path}")
     return 0
 
 

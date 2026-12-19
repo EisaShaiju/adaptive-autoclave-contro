@@ -697,11 +697,14 @@ In closed loop the payoff is unambiguous:
 | Median solve time, stiff | 27.2 ms | 425.9 ms |
 
 Every applied move is now produced by the solver rather than corrected by the filter. The cost is
-substantial and we state it without softening: overall compute rises from 8.9× to 16.5× the OSQP
-baseline, and within the stiff window from 5.0× to 43.7×. This is not a regression. The earlier
-figure was fast *because the solver was giving up*, and the corrected number is the true price of
-attempting the solve. A practitioner who prefers the earlier operating point can restore it, and
-inherits 12.9 % clipping with it.
+substantial and we state it without softening: at the recommended configuration, compute is
+16.2×/22.5×/72.6× the OSQP baseline (nominal/disturbance/stiff, from the clean `f45e2273_clean_lti`
+run behind the headline table), up from 8.9×/8.7×/5.0× before this fix. This is not a regression. The
+earlier figure was fast *because the solver was giving up*, and the corrected number is the true
+price of attempting the solve. A practitioner who prefers the earlier operating point can restore it,
+and inherits 12.9 % clipping with it. (An earlier revision of this report quoted 16.5×/43.7× here,
+from a since-superseded run predating the clean regeneration; corrected 2026-12 after advisor review
+of the paper draft caught the mismatch against Table I's source run.)
 
 We separate the two Revision-3 changes by experiment rather than asserting their effects:
 
@@ -797,8 +800,8 @@ scenarios, from 12.9 % in the stiff window), and formal convergence — previous
 any horizon that cures the part — is certified on 50 % of nominal steps. But convergence is
 **16.1 %** in the stiff exotherm window, every non-converged step there exhausts its iteration
 allowance without meeting the certificate, and at the long horizon the certificate fails by a
-factor of 113. The price of removing the clipping is a rise from 8.9× to 16.5× the reference
-solver's compute, and to 43.7× within the stiff window. We therefore state the result as
+factor of 113. The price of removing the clipping is a solver compute cost of 16.2×/22.5×/72.6× the
+reference solver (nominal/disturbance/stiff). We therefore state the result as
 *same problem, feasible everywhere, every applied move solver-produced, convergence established
 on a substantial minority of steps and weakest exactly where the controller matters*, and
 continue to decline to call it equivalence. We use no comparative term — "equivalent", "on par",
@@ -928,8 +931,8 @@ Formal convergence remains absent on half of nominal steps and 84 % of stiff one
 residual is no longer attributable to any budget: every non-converged stiff step exhausts its
 iteration allowance with the certificate unmet, and three order-of-magnitude increases in that
 allowance change nothing. Output clipping, which earlier revisions named as the largest
-outstanding objection to any equivalence claim, is now 0 %; the cost is that compute time rises
-to 16.5× the reference on CPU overall and 43.7× within the stiff window. The prediction model
+outstanding objection to any equivalence claim, is now 0 %; the cost is that compute time is
+16.2×/22.5×/72.6× the reference on CPU (nominal/disturbance/stiff). The prediction model
 remains a frozen Jacobian, which we measure over-predicting the constrained output by two orders
 of magnitude ten steps ahead during gelation; this, rather than the constraint or the penalty, is
 what generates the large slacks, and repairing it requires an LTV prediction we did not attempt.

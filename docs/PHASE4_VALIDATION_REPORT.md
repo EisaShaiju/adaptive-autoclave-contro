@@ -10,12 +10,21 @@
 > |---|---|---|
 > | Clipped applied moves | 3.8 % / 1.3 % / 12.9 % | **0.0 % / 0.0 % / 0.0 %** |
 > | Formal convergence | 51.3 % / 46.9 % / 22.6 % | 50.0 % / 45.6 % / 16.1 % † |
-> | SNN ÷ CVXPY time | 8.9× | 16.5× (43.7× stiff) |
+> | SNN ÷ CVXPY time | 8.9× | 16.2×/22.5×/72.6× (nominal/disturbance/stiff) ‡ |
 >
 > † Not a regression. The certificate threshold is `kkt_rel_tol × kkt_scale`,
 > and removing the dead constraint rows shrinks `kkt_scale`, so the same
 > solution is judged against a stricter bar — the applied move is identical to
 > 1e−14 °C. See section 15.4.
+>
+> ‡ Corrected 2026-12 (advisor-caught): `16.5×`/`43.7×` were the Aug-23
+> `c00671a0_N10_soft_rev5` run's timing, superseded by the Sept-15
+> `f45e2273_clean_lti` regeneration that §19.4 and Table I are actually
+> sourced from. Convergence/residual/RMS are bit-reproducible across the two
+> runs (confirming they are "the same" experiment); only `timing_ms` drifts
+> run-to-run (§15.x already documents timing as the one non-reproducible
+> metric here) — this was simply never re-quoted from the newer run. See
+> §19.5 for the full reconciliation.
 >
 > Everything else in sections 1–13 — the parity proof, the infeasibility
 > argument, the certificate diagnosis, the N=5 trap — stands unchanged.
@@ -969,12 +978,17 @@ threshold is a function of the problem.
 
 ### 15.5 The cost, stated plainly
 
-Overall solve time goes from 8.9× to **16.5×** the OSQP baseline, and in the
-stiff window from 5.0× to **43.7×**. This is a deliberate trade, not a
-regression: the Revision-4 timing was fast *because the solver was giving up*.
-Paying the full solve cost is what took clipping to zero. Anyone who prefers the
-old operating point can set `_MAX_PROJECTION_ITERS = 2000` and accept 12.9 %
-clipping in the stiff window.
+Solve time at the recommended configuration is **16.2×/22.5×/72.6×** the OSQP
+baseline (nominal/disturbance/stiff, from the `f45e2273_clean_lti` run behind
+Table I) — up from 8.9×/8.7×/5.0× at Revision 4. This is a deliberate trade,
+not a regression: the Revision-4 timing was fast *because the solver was
+giving up*. Paying the full solve cost is what took clipping to zero. Anyone
+who prefers the old operating point can set `_MAX_PROJECTION_ITERS = 2000` and
+accept 12.9 % clipping in the stiff window.
+
+(An earlier version of this section quoted 16.5×/43.7×, from the Aug-23
+`c00671a0_N10_soft_rev5` run — superseded by the Sept-15 clean regeneration;
+see the correction note at the top of this file.)
 
 Artifact: `results/solver_budget_experiment.json`.
 
@@ -1049,8 +1063,9 @@ closure:
    alters the condensation itself.
 4. **No terminal ingredient exists**, so there is still no recursive-feasibility
    or nominal-stability guarantee — only step-wise feasibility, observed.
-5. **Compute is now 16.5× the baseline.** The SNN's case continues to rest
-   entirely on neuromorphic/FPGA execution.
+5. **Compute is now 16.2×/22.5×/72.6× the baseline** (nominal/disturbance/
+   stiff). The SNN's case continues to rest entirely on neuromorphic/FPGA
+   execution.
 
 **Hardware remains held.** The Revision-4 gate was "stiff-window convergence
 comfortably above ~90 % with clipping in the low single digits". Clipping is now
@@ -1237,3 +1252,31 @@ solution-quality improvement (the far-from-optimal group's gap shrinks by
 roughly an order of magnitude, 4.9e−3 → 4.5e−4 median) and partly the
 `kkt_scale` threshold effect already named there — both are real, neither
 alone explains the full 16.1 %→41.9 % jump.
+
+## 19.5 A second stale number, caught by advisor review of the paper draft
+
+§15.5's "8.9× → 16.5× overall, 5.0× → 43.7× stiff" compute-ratio claim is also
+stale, for the same reason as §6: it was never re-quoted after §19.4's clean
+regeneration. The 16.5×/43.7× pair is the Aug-23 `c00671a0_N10_soft_rev5`
+run's `timing_ms`-derived ratio, not the Sept-15 `f45e2273_clean_lti` run
+that Table I (and every other current-state number in this document) is
+sourced from.
+
+The `f45e2273_clean_lti` run's `summary.json` carries a precomputed
+`snn_total_ms_over_cvxpy_total_ms_median` field per scenario:
+
+| scenario | ratio |
+|---|---|
+| nominal | 16.23× |
+| disturbance | 22.49× |
+| stiff | 72.55× |
+
+Convergence rates, residuals, and RMS control difference are bit-identical
+between the two runs (confirming they are "the same" experiment under
+§15.x's already-documented rule that timing, not correctness, drifts between
+regenerations) — only the timing ratio differs, and only because it was
+measured on a different machine/load on a different date, not because
+anything regressed. The corrected per-scenario figures are now used
+everywhere this ratio is quoted, with the superseded 16.5×/43.7× pair kept
+visible in §15.5 rather than deleted, per this document's standing practice
+of recording reversals instead of erasing them.
